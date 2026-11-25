@@ -1,3 +1,4 @@
+'''DEPRECATED: This module is deprecated and will be removed in a future release.'''
 '''Functions to extract and process blood gas specimen source data from 
    carevue and caboodle flowsheet and lab values tables.'''
 from pathlib import Path

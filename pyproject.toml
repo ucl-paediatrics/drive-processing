@@ -1,5 +1,5 @@
 [project]
-name = "clinai-dre"
+name = "goshdriver"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -8,3 +8,7 @@ dependencies = [
     "numpy>=2.3.5",
     "polars>=1.36.0",
 ]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

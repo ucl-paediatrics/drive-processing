@@ -1,0 +1,9 @@
+# This is an example expanded configuration file. All options that are used are listed here, 
+#  but with values set to meaningless defaults to avoid any security issues. 
+# 
+#  You should copy this file to a new location and edit it to suit your needs.
+
+base_directory = "/home/workspace/files" # The root directory in the Aridhia Workspace. This is the correct value. 
+
+[picanet]
+location = "picanet.csv" # Path relative to the workspace base
