@@ -1,8 +1,12 @@
 """Data processing for drug information."""
+import logging
+from pathlib import Path
 
 import polars as pl
 
 from goshdriver.rdb import RDBSpec, load_and_translate_rdb
+
+logger = logging.getLogger(__name__)
 
 _CAREVUE_DRUGS_FORMAT: RDBSpec = {
     "dre_data_source": ("data_source", pl.Categorical),
@@ -38,8 +42,13 @@ def map_carevue_drug_names(df: pl.DataFrame) -> pl.DataFrame:
     )
 
 # TODO (P3): Pivot over different entries (drug amount, concentration, infusion rate, etc.) to get a single row per drug administration. This will require some careful handling of the different units and types of measurements.
-def load_carevue_drugs(path: str, **kwargs) -> pl.DataFrame:
+def load_carevue_drugs(path: str | Path |None, **kwargs) -> pl.DataFrame:
     """Load the drug data from a CSV file in CareVue format."""
+    if not isinstance(path, (str, Path)):
+        raise TypeError("Path must be a string or Path object.")
+    
+    logger.info(f"Loading CareVue drug data from {path}")
+    
     # Validated on the raw strings, so only one string -> datetime parse per column is needed.
     validators = {
         "start_end_chart_datetimes_match": (
@@ -52,5 +61,8 @@ def load_carevue_drugs(path: str, **kwargs) -> pl.DataFrame:
     ).pipe(
         map_carevue_drug_names
     )
+
+    logger.debug(f"Loaded {len(df):,} rows of CareVue drug data")
+
     return df
 

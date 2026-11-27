@@ -1,9 +1,12 @@
+import logging
 from pathlib import Path
 
 import polars as pl
 
 from goshdriver.rdb import RDBSpec, load_and_translate_rdb
 from goshdriver.utils import move_column
+
+logger = logging.getLogger(__name__)
 
 # This dictionary specifies how to translate PICANet admissions data. 
 # The format is: <PICANET_COLUMN_NAME>: (<DESIRED_COLUMN_NAME>, <DATA_TYPE>)
@@ -42,6 +45,7 @@ _PICANET_ADMISSIONS_FORMAT: RDBSpec = {
 
 def picanet_admissions(admissions_path: Path, **kwargs) -> pl.DataFrame:
     """Load the admissions data from a CSV file."""
+    logger.info(f"Loading PICANet admissions data from {admissions_path}")
 
     df_admissions =  load_and_translate_rdb(admissions_path, _PICANET_ADMISSIONS_FORMAT, **kwargs)
 
@@ -66,10 +70,7 @@ def picanet_admissions(admissions_path: Path, **kwargs) -> pl.DataFrame:
 def join_to_admissions(
     df: pl.DataFrame, 
     admission_df: pl.DataFrame,
-    on: str='project_id',
-    timestamp_col: str='chart_datetime',
-    admission_start_col: str='admission_datetime',
-    admission_end_col: str='discharge_datetime',
+    timestamp_col: str='chart_datetime'
 
 ) -> pl.DataFrame:
     """Join a DataFrame to the admission DataFrame. 
@@ -79,12 +80,10 @@ def join_to_admissions(
     Args:
         df (pl.DataFrame): The DataFrame to join to the admission DataFrame.
         admission_df (pl.DataFrame): The admission DataFrame, which must contain the columns specified by `on`, `admission_start_col`, and `admission_end_col`.
-        on (str): The column name to join on. Defaults to 'project_id'.
         timestamp_col (str): The column name in `df` for the timestamp. Defaults to 'chart_datetime'.
-        admission_start_col (str): The column name in `admission_df` for the admission start time. Defaults to 'admission_datetime'.
-        admission_end_col (str): The column name in `admission_df` for the admission end time. Defaults to 'discharge_datetime'.
     """
-    
+    logger.info("Joining data to admissions")
+
     # Join on the project_id and filter to rows where the timestamp is within the admission window.
 
     admission_info = admission_df.select([
@@ -98,8 +97,8 @@ def join_to_admissions(
         df.join_where(
             admission_info,
             (pl.col('project_id') == pl.col('project_id_right')),
-            (pl.col(timestamp_col) >= pl.col(admission_start_col)),
-            (pl.col(timestamp_col) <= pl.col(admission_end_col)),
+            (pl.col(timestamp_col) >= pl.col('admission_datetime')),
+            (pl.col(timestamp_col) <= pl.col('discharge_datetime')),
             how='inner'
         )
     ).drop(
@@ -107,4 +106,8 @@ def join_to_admissions(
     ).pipe(
         lambda df: move_column(df, 'admission_id', 2)
     )
+
+    logger.debug(f"Joined {len(joined_df):,} rows to admissions data")
+    logger.debug(f"Dropped {len(df) - len(joined_df):,} rows without matching admission")
+
     return joined_df

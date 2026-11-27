@@ -3,7 +3,14 @@
 # 
 #  You should copy this file to a new location and edit it to suit your needs.
 
-base_directory = "/home/workspace/files" # The root directory in the Aridhia Workspace. This is the correct value. 
+base_directory = "/home/workspace/files" # The root directory in the Aridhia Workspace. 
 
 [picanet]
-location = "picanet.csv" # Path relative to the workspace base
+location = "picanet.csv" # Absolute path to the PICANet CSV file <DUMMY VALUE>
+
+[drugs]
+
+[drugs.carevue]
+location.bolus = "carevue_bolus.csv" # Absolute path to the CareVue bolus CSV file <DUMMY VALUE>
+location.infusion = "carevue_infusion.csv" # Absolute path to the CareVue infusion CSV file <DUMMY VALUE>
+

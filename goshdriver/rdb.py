@@ -56,9 +56,9 @@ def _report_and_drop_validity_columns(
         n_invalid = int((~df[col]).sum())
         name=col.replace("__valid__", "")
         if n_invalid:
-            logger.warning(f"Validation '{name}' failed for {path}: {n_invalid} of {df.height} row(s) invalid")
+            logger.warning(f"Validation '{name}' failed for {path}: {n_invalid} of {df.height:,} row(s) invalid")
         else:
-            logger.info(f"Validation '{name}' passed for {path} ({df.height} row(s))")
+            logger.debug(f"Validation '{name}' passed for {path} ({df.height:,} row(s))")
     return df.drop(validity_columns)
 
 
