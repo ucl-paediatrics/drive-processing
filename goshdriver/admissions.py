@@ -1,12 +1,14 @@
 from pathlib import Path
 
 import polars as pl
-from polars.datatypes.classes import DataTypeClass
+
+from goshdriver.rdb import RDBSpec, load_and_translate_rdb
+from goshdriver.utils import move_column
 
 # This dictionary specifies how to translate PICANet admissions data. 
 # The format is: <PICANET_COLUMN_NAME>: (<DESIRED_COLUMN_NAME>, <DATA_TYPE>)
 # Columns to drop are indicated by setting the value to None.
-_PICANET_ADMISSIONS_FORMAT: dict[str, tuple[str, DataTypeClass] | None] = {
+_PICANET_ADMISSIONS_FORMAT: RDBSpec = {
     "AdDateTime": ("admission_datetime", pl.Datetime),
     "UnitDisDateTime": ("discharge_datetime", pl.Datetime),
     "Gest": ("gestational_age_weeks", pl.Int32),
@@ -38,39 +40,71 @@ _PICANET_ADMISSIONS_FORMAT: dict[str, tuple[str, DataTypeClass] | None] = {
 }
 
 
-def picanet_admissions(admissions_path: Path) -> pl.DataFrame:
+def picanet_admissions(admissions_path: Path, **kwargs) -> pl.DataFrame:
     """Load the admissions data from a CSV file."""
 
-    # Filter out columns that are set to None in the format dictionary - these will be dropped from the DataFrame.
-    included_column_specs: dict[str, tuple[str, DataTypeClass]] = {
-        k: v for k, v in _PICANET_ADMISSIONS_FORMAT.items() if v is not None
-    }
+    df_admissions =  load_and_translate_rdb(admissions_path, _PICANET_ADMISSIONS_FORMAT, **kwargs)
 
-    excluded_columns: list[str] = [k for k, v in _PICANET_ADMISSIONS_FORMAT.items() if v is None]
-
-    schema_overrides: dict[str, DataTypeClass] = {
-        k: v[1] for k, v in included_column_specs.items() 
-            if v[1] is not pl.Boolean
-        }
-
-    rename_mapping: dict[str, str] = {
-        k: v[0] for k, v in included_column_specs.items() 
-    }
-
-    df_picanet: pl.DataFrame = pl.read_csv(
-        admissions_path, 
-        null_values=["", "NA", "N/A"],
-        schema_overrides=schema_overrides,
+    df_admissions = df_admissions.drop_nulls(
+        subset=['project_id', 'admission_datetime', 'discharge_datetime']
+    ).unique(
+        subset=['project_id', 'admission_datetime', 'discharge_datetime'], 
+        keep='first'
+    ).sort(
+        by=['project_id', 'admission_datetime'], 
+        descending=[False, False]
     ).with_columns(
-        [pl.col(k).str.to_lowercase()
-            .replace_strict(
-            {"true": True, "1": True, "yes": True, "false": False, "0": False, "no": False},
-            default=None, # Or omit default to raise an error on unmapped values
-            return_dtype=pl.Boolean,
-        ).alias(k) for k, v in included_column_specs.items() if v[1] is pl.Boolean]
-    ).drop(
-        excluded_columns
-    ).rename(
-        rename_mapping
+        pl.format(
+            "{}-{}",
+            pl.col("project_id"),
+            pl.int_range(1, pl.len() + 1).over("project_id")
+        ).alias("admission_id")
     )
-    return df_picanet
+    
+    return df_admissions
+
+def join_to_admissions(
+    df: pl.DataFrame, 
+    admission_df: pl.DataFrame,
+    on: str='project_id',
+    timestamp_col: str='chart_datetime',
+    admission_start_col: str='admission_datetime',
+    admission_end_col: str='discharge_datetime',
+
+) -> pl.DataFrame:
+    """Join a DataFrame to the admission DataFrame. 
+
+    This filters out any rows that do not have a matching admission, as well as populating the rows with an admission ID. 
+
+    Args:
+        df (pl.DataFrame): The DataFrame to join to the admission DataFrame.
+        admission_df (pl.DataFrame): The admission DataFrame, which must contain the columns specified by `on`, `admission_start_col`, and `admission_end_col`.
+        on (str): The column name to join on. Defaults to 'project_id'.
+        timestamp_col (str): The column name in `df` for the timestamp. Defaults to 'chart_datetime'.
+        admission_start_col (str): The column name in `admission_df` for the admission start time. Defaults to 'admission_datetime'.
+        admission_end_col (str): The column name in `admission_df` for the admission end time. Defaults to 'discharge_datetime'.
+    """
+    
+    # Join on the project_id and filter to rows where the timestamp is within the admission window.
+
+    admission_info = admission_df.select([
+        'project_id', 
+        'admission_datetime', 
+        'discharge_datetime',
+        'admission_id'
+    ])
+
+    joined_df = (
+        df.join_where(
+            admission_info,
+            (pl.col('project_id') == pl.col('project_id_right')),
+            (pl.col(timestamp_col) >= pl.col(admission_start_col)),
+            (pl.col(timestamp_col) <= pl.col(admission_end_col)),
+            how='inner'
+        )
+    ).drop(
+        ['project_id_right', 'admission_datetime', 'discharge_datetime']
+    ).pipe(
+        lambda df: move_column(df, 'admission_id', 2)
+    )
+    return joined_df
