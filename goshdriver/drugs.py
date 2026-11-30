@@ -20,6 +20,55 @@ _CAREVUE_DRUGS_FORMAT: RDBSpec = {
     "unitOfMeasure": ("unit_of_measure", pl.Categorical),
 }
 
+_CABOODLE_DRUGS_FORMAT: RDBSpec = {
+    "dre_data_source": ("data_source", pl.Categorical),
+    "project_id": ("project_id", pl.Utf8),
+    "start_datetime": ("chart_datetime", pl.Datetime),
+    "end_datetime": None, # Duplicate of start_datetime, but we will ensure they match in the validator.
+    "prn_dose_amount": ("prn_dose_amount", pl.String), #TODO: Process
+    "prn_dose": ("prn_dose", pl.String), #TODO: Process
+    "drug_code": ("drug_code", pl.String), #TODO: Process
+    "drug_name": ("drug_name", pl.String), #TODO: Process
+    "bnf_section": ("bnf_section", pl.String), #TODO: Process
+    "dose_amount": ("dose_amount", pl.String), #TODO: Process
+    "formulation_code": ("formulation_code", pl.String), #TODO: Process
+    "intended_frequency": ("intended_frequency", pl.String), #TODO: Process
+    "dose": ("dose", pl.String), #TODO: Process
+    "route_code": ("route_code", pl.Categorical), #TODO: Process
+    "route_name": ("route_name", pl.Categorical),
+    "indication": None, # Not needed
+    "medication_order_type_code": None, # Not needed
+    "medication_order_type_name": None, # Not needed
+    "service_area": None, # Not needed
+    "medication_admin_key": None, # Not needed
+    "drug_code_national": ("drug_code_national", pl.UInt64),
+    "drug_gpi": None, # Not needed
+    "admin_seq": None, # Not needed
+    "medication_order_mode_name": None, # Not needed
+    "sched_admin_datetime": None, # Not needed - this is the scheduled administration time, but we will use the actual administration time instead.
+}
+
+def map_text_drug_doses(dose: pl.Series) -> tuple[pl.Series, ...]:
+    """Maps a text-based drug dose to a numeric value and unit of measure.
+    
+    Examples:
+    1.0mg -> value: 1.0, unit_of_measure: mg
+    0.5 mL -> value: 0.5, unit_of_measure: mL
+    1000 mcg -> value: 1000.0, unit_of_measure: mcg
+    40mcg/kg/min -> value: 40.0, unit_of_measure: mcg/kg/min
+
+    Args:
+        dose (pl.Series): A Series containing the text-based drug doses.
+    
+    Returns:
+        tuple[pl.Series, ...]: A tuple containing two Series: the first is the numeric value, and the second is the unit of measure.
+    
+    """
+
+    return (
+        dose.str.extract(r"([0-9]*\.?[0-9]+)").cast(pl.Float32).alias(dose.name + "_value"),
+        dose.str.extract(r"([a-zA-Z/]+)").cast(pl.Categorical).alias(dose.name + "_unit_of_measure")
+    )
 
 
 def map_carevue_drug_names(df: pl.DataFrame) -> pl.DataFrame:
@@ -66,3 +115,36 @@ def load_carevue_drugs(path: str | Path |None, **kwargs) -> pl.DataFrame:
 
     return df
 
+
+def load_caboodle_drugs(path: str | Path | None, **kwargs) -> pl.DataFrame:
+    """Load the drug data from a CSV file in Caboodle format."""
+    if not isinstance(path, (str, Path)):
+        raise TypeError("Path must be a string or Path object.")
+    
+    logger.info(f"Loading Caboodle drug data from {path}")
+    
+    # Validated on the raw strings, so only one string -> datetime parse per column is needed.
+    validators = {
+        "start_end_datetimes_match": pl.col("start_datetime").eq_missing(pl.col("end_datetime")),
+    }
+    df = load_and_translate_rdb(
+        path, _CABOODLE_DRUGS_FORMAT, preconversion_validators=validators, **kwargs
+    )
+
+    # For some reason, drug code is a float in the source data, so we read it in as a string and then convert to int via float.
+    # This is a bit of a hack but it works, and it's preferable to a janky two stage casting specification in the RDBSpec. 
+    df = df.with_columns(
+        pl.col("drug_code").cast(pl.Float64).cast(pl.UInt64)
+    )
+
+    if "dose" in df.columns or "dose_amount" in df.columns:
+        logger.warning("Drug dose columns found in Caboodle data. The pipeline was built using data that did not contain these columns, so they will be ignored. Please check the data and update the pipeline if necessary.")
+
+    logger.debug(f"Loaded {len(df):,} rows of Caboodle drug data")
+
+    dosage_columns = map_text_drug_doses(df["prn_dose"])
+    return df.select(
+        ['data_source', 'project_id', 'chart_datetime', 'drug_name', 'route_name']
+    ).with_columns(
+        dosage_columns
+    )
