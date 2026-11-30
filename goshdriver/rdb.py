@@ -123,4 +123,18 @@ def load_and_translate_rdb(
         lambda df: _report_and_drop_validity_columns(df, path)
     )
 
+
+    # Log a warning if we have any unexpected columns in the source data that were not specified in the spec. This may indicate a change in the source data format.
+    unexpected_columns = [col for col in df.columns if col not in rename_mapping.values()]
+    if unexpected_columns:
+        logger.warning(f"Unexpected columns in {path}: {unexpected_columns}")
+
+    # Drop all fields that are entirely null, as they are not useful and may indicate a problem with the source data.
+    empty_columns = [col for col in df.columns if df[col].is_null().all()]
+    if empty_columns:
+        logger.warning(f"Dropping {len(empty_columns):,} empty column(s) from {path}: {empty_columns}")
+        df = df.select(
+            [pl.col(col) for col in df.columns if not col in empty_columns]
+        )
+
     return df

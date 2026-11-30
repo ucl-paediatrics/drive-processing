@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 # The format is: <PICANET_COLUMN_NAME>: (<DESIRED_COLUMN_NAME>, <DATA_TYPE>)
 # Columns to drop are indicated by setting the value to None.
 _PICANET_ADMISSIONS_FORMAT: RDBSpec = {
+    "": ("_index", pl.UInt32), # This is an index column that we don't need, but we will keep it for now in case we need to reference it later.
+    "project_id": ("project_id", pl.Utf8),
     "AdDateTime": ("admission_datetime", pl.Datetime),
     "UnitDisDateTime": ("discharge_datetime", pl.Datetime),
     "Gest": ("gestational_age_weeks", pl.Int32),
