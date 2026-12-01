@@ -90,6 +90,48 @@ def map_carevue_drug_names(df: pl.DataFrame) -> pl.DataFrame:
         drug_name.str.replace(r'^Drugs - [^:]+: ', "").cast(pl.Categorical).alias("drug_name"),
     )
 
+def map_caboodle_drug_names(df: pl.DataFrame, mapping: dict[str, str]) -> pl.Series:
+    """Map Caboodle drug names, warning about overlaps and unmatched names.
+
+    Warnings include counts per original name in descending order. Patterns are
+    checked against the original names, and nulls are unmatched.
+    Replacements are applied sequentially; unmatched names are preserved.
+
+    Args:
+        df (pl.DataFrame): A DataFrame containing a `drug_name` column with the original drug names.
+        mapping (dict[str, str]): Ordered regex patterns and their replacement names.
+
+    Returns:
+        pl.Series: A Series containing the mapped drug names, with the same index as the input DataFrame.
+    """
+    drug_name = pl.col("drug_name")
+    match_exprs = [
+        drug_name.str.contains(pattern).fill_null(False).cast(pl.UInt32)
+        for pattern in mapping
+    ]
+    match_counts = pl.sum_horizontal(match_exprs) if match_exprs else pl.lit(0)
+    matches = df.select(drug_name, match_counts.alias("_match_count"))
+    for condition, description in (
+        (pl.col("_match_count") > 1, "matched multiple patterns"),
+        (pl.col("_match_count") == 0, "did not match any pattern"),
+    ):
+        affected = matches.filter(condition)
+        if affected.height:
+            name_counts = (
+                affected.group_by("drug_name").len().sort("len", descending=True).rows()
+            )
+            logger.warning(
+                "%d Caboodle drug name(s) %s: %s",
+                affected.height, description, name_counts,
+            )
+
+    expr = pl.col('drug_name')
+    for pattern, replacement in mapping.items():
+        expr = expr.str.replace(pattern, replacement, literal=False)
+
+    drug_name_mapped = df.select(expr).to_series().alias("drug_name_mapped")
+    return drug_name_mapped
+
 # TODO (P3): Pivot over different entries (drug amount, concentration, infusion rate, etc.) to get a single row per drug administration. This will require some careful handling of the different units and types of measurements.
 def load_carevue_drugs(path: str | Path |None, **kwargs) -> pl.DataFrame:
     """Load the drug data from a CSV file in CareVue format."""
@@ -137,10 +179,9 @@ def load_caboodle_drugs(path: str | Path | None, **kwargs) -> pl.DataFrame:
         pl.col("drug_code").cast(pl.Float64).cast(pl.UInt64)
     )
 
+    logger.debug(f"Loaded {len(df):,} rows of Caboodle drug data")
     if "dose" in df.columns or "dose_amount" in df.columns:
         logger.warning("Drug dose columns found in Caboodle data. The pipeline was built using data that did not contain these columns, so they will be ignored. Please check the data and update the pipeline if necessary.")
-
-    logger.debug(f"Loaded {len(df):,} rows of Caboodle drug data")
 
     dosage_columns = map_text_drug_doses(df["prn_dose"])
     return df.select(

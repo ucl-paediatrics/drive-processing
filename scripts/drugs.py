@@ -22,11 +22,11 @@ def process_drugs(config_path: str | Path) -> dict[str, pl.DataFrame]:
     admissions = picanet_admissions(picanet_config.location)
 
     logger.info("Loading CareVue Bolus Data")
-    carevue_boluses = load_carevue_drugs(drugs_config.carevue.location.bolus)
+    carevue_boluses = load_carevue_drugs(drugs_config.carevue.bolus.location)
     df_carevue_boluses = join_to_admissions(carevue_boluses, admissions)
 
     logger.info("Loading CareVue Infusion Data")
-    carevue_infusions = load_carevue_drugs(drugs_config.carevue.location.infusion)
+    carevue_infusions = load_carevue_drugs(drugs_config.carevue.infusion.location)
     df_carevue_infusions = join_to_admissions(carevue_infusions, admissions)
 
     return {

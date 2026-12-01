@@ -27,8 +27,8 @@ _PICANET_ADMISSIONS_FORMAT: RDBSpec = {
     "UnitDisStatusDescription": ("discharge_status", pl.Categorical),
     "adm_age_m": ("admission_age_months", pl.Int32),
     "los": ("length_of_stay_days", pl.Float32),
-    "All.organ.support": ("organ_support", pl.Int32), #TODO: Clarify what this column represents. It looks like it is 30- the number of organ support free days, but this isn't always the case.
-    "Organ.support.free.days.at.day.30": ("organ_support_free_days_at_day_30", pl.Int32),
+    "All.organ.support": ("organ_support", pl.Int32), # Total number of days of organ support during the admission.
+    "Organ.support.free.days.at.day.30": ("organ_support_free_days_at_day_30", pl.Int32), # Number of days without organ support. This is max(30 - All.organ.support, 0), Sam thinks. 
     "RespiratorySupport": ("respiratory_support", pl.Boolean),
     "CardiovascularSupport": ("cardiovascular_support", pl.Boolean),
     "RenalSupport": ("renal_support", pl.Boolean),

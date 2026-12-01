@@ -129,6 +129,11 @@ def load_and_translate_rdb(
     if unexpected_columns:
         logger.warning(f"Unexpected columns in {path}: {unexpected_columns}")
 
+    # Log a warning if we are missing any expected columns in the source data that were specified in the spec. This may indicate a change in the source data format.
+    missing_columns = [col for col in rename_mapping.values() if col not in df.columns]
+    if missing_columns:
+        logger.warning(f"Missing expected columns in {path}: {missing_columns}")
+
     # Drop all fields that are entirely null, as they are not useful and may indicate a problem with the source data.
     empty_columns = [col for col in df.columns if df[col].is_null().all()]
     if empty_columns:

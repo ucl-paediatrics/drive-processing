@@ -1,6 +1,6 @@
 import logging
 import tomllib
-from dataclasses import InitVar, dataclass, is_dataclass
+from dataclasses import InitVar, dataclass, field, is_dataclass
 from pathlib import Path
 from types import UnionType
 from typing import Union, get_args, get_origin, get_type_hints
@@ -87,27 +87,41 @@ class PicanetConfig:
 
 
 @dataclass
-class DrugsLocationConfig:
-    infusion: Path | None = None
-    bolus: Path | None = None
+class DrugFileConfig:
+    location: Path | None = None
+    mapping: dict[str, str] | None = None
+    validate_paths: InitVar[bool] = False
+
+    
+    def __post_init__(self, validate_paths: bool) -> None:
+        if self.mapping is not None and (
+            not isinstance(self.mapping, dict)
+            or any(
+                not isinstance(pattern, str) or not isinstance(replacement, str)
+                for pattern, replacement in self.mapping.items()
+            )
+        ):
+            raise TypeError("Drug mapping must be a table of string patterns and replacements.")
+
+        path = self.location
+        if path is not None and not isinstance(path, Path):
+            self.location = Path(path)
+        if validate_paths and path is not None and not path.exists():
+            logger.error(f"Drugs file not found at {path}.")
+            raise FileNotFoundError(f"Drugs file not found at {path}.")
+
+@dataclass
+class DrugSourceConfig:
+    bolus: DrugFileConfig = field(default_factory=DrugFileConfig)
+    infusion: DrugFileConfig = field(default_factory=DrugFileConfig)
     validate_paths: InitVar[bool] = False
 
     def __post_init__(self, validate_paths: bool) -> None:
-        for attr in ['infusion', 'bolus']:
-            path = getattr(self, attr)
-            if path is not None and not isinstance(path, Path):
-                path = Path(path)
-                setattr(self, attr, path)
-            if validate_paths and path is not None and not path.exists():
-                logger.error(f"Drugs file '{attr}' not found at {path}.")
-                raise FileNotFoundError(f"Drugs file '{attr}' not found at {path}.")
-
-
-@dataclass
-class DrugConfig:
-    location: DrugsLocationConfig
-
+        if validate_paths:
+            self.bolus.__post_init__(validate_paths)
+            self.infusion.__post_init__(validate_paths)
 
 @dataclass
 class DrugsConfig:
-    carevue: DrugConfig
+    carevue: DrugSourceConfig
+    caboodle: DrugSourceConfig

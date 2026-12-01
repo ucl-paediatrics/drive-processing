@@ -3,14 +3,61 @@
 # 
 #  You should copy this file to a new location and edit it to suit your needs.
 
-base_directory = "/home/workspace/files" # The root directory in the Aridhia Workspace. 
-
 [picanet]
 location = "picanet.csv" # Absolute path to the PICANet CSV file <DUMMY VALUE>
 
 [drugs]
 
 [drugs.carevue]
-location.bolus = "carevue_bolus.csv" # Absolute path to the CareVue bolus CSV file <DUMMY VALUE>
-location.infusion = "carevue_infusion.csv" # Absolute path to the CareVue infusion CSV file <DUMMY VALUE>
+bolus.location = "carevue_bolus.csv" # Absolute path to the CareVue bolus CSV file <DUMMY VALUE>
+infusion.location = "carevue_infusion.csv" # Absolute path to the CareVue infusion CSV file <DUMMY VALUE>
 
+[drugs.caboodle]
+bolus.location = "caboodle.csv" # Absolute path to the Caboodle CSV file <DUMMY VALUE>
+
+[drugs.caboodle.bolus.mapping]
+# Patterns are applied in the order listed.
+# Vasoactives
+'^ADRENALINE.*' = "ADRENALINE"
+'^DOBUTAMINE.*' = "DOBUTAMINE"
+'^DOPAMINE.*' = "DOPAMINE"
+'^GLYCERYL TRINITRATE.*' = "GLYCERIL TRINITRATE"
+'^LABETALOL.*' = "LABETALOL"
+'^MILRINONE.*' = "MILRINONE"
+'^NORADRENALINE.*' = "NORADRENALINE"
+'^SODIUM NITROPRUSSIDE.*' = "SODIUM NITROPRUSSIDE"
+
+# Diuretics
+'^AMILORIDE.*' = "AMILORIDE"
+'^CHLOROTHIAZIDE.*' = "CHLORTHIAZIDE"
+'^(PGD )?FUROSEMIDE.*' = "FUROSEMIDE"
+'^HYDRALAZINE.*' = "HYDRALAZINE"
+'^METOLAZONE.*' = "METOLAZONE"
+'^POTASSIUM CANRENOATE.*' = "POTASSIUM CANRENOATE"
+'^SPIRONOLACTONE.*' = "SPIRONOLACTONE"
+
+# Opiates
+'^FENTANYL.*' = "FENTANYL"
+'^MORPHINE.*' = "MORPHINE"
+'^REMIFENTANIL.*' = "REMIFENTANIL"
+
+# Other anaesthetic / sedative drugs
+'^(PGD )?CHLORAL HYDRATE.*' = "CHLORAL HYDRATE"
+'^CLONIDINE.*' = "CLONIDINE"
+'^DEXMEDETOMIDINE.*' = "DEXMEDETOMIDINE"
+'^KETAMINE.*' = "KETAMINE"
+'^MIDAZOLAM.*' = "MIDAZOLAM"
+'^PROPOFOL.*' = "PROPOFOL"
+'^THIOPENTAL.*' = "THIOPENTAL"
+
+# Muscle relaxants
+'^ATRACURIUM.*' = "ATRACURIUM"
+'^CISATRACURIUM.*' = "CISATRACURIUM"
+'^ROCURONIUM.*' = "ROCURONIUM"
+'^VECURONIUM.*' = "VECURONIUM"
+
+# Steroids
+'^DEXAMETHASONE.*' = "DEXAMETHASONE"
+'^HYDROCORTISONE.*' = "HYDROCORTISONE"
+'^METHYLPREDNISOLONE.*' = "METHYLPREDNISOLONE"
+'^PREDNISOLONE.*' = "PREDNISOLONE"
